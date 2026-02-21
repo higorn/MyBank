@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -63,10 +64,11 @@ public class CloseAccountHandler {
         }
 
         Instant now = Instant.now();
+        Timestamp timestamp = Timestamp.from(now);
         jdbcTemplate.update(
                 "UPDATE accounts SET status = 'CLOSED', closed_at = ?, updated_at = ? WHERE id = ?",
-                now,
-                now,
+                timestamp,
+                timestamp,
                 accountId
         );
 
@@ -79,12 +81,12 @@ public class CloseAccountHandler {
 
         jdbcTemplate.update("""
                 INSERT INTO outbox (id, aggregate_type, aggregate_id, topic, payload, created_at)
-                VALUES (?, 'account', ?, 'account.events', ?, ?)
+                VALUES (?, 'account', ?, 'account.events', ?::jsonb, ?)
                 """,
                 eventId,
                 accountId.toString(),
                 payload.toString(),
-                now
+                timestamp
         );
     }
 }

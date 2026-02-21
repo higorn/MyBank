@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -44,10 +45,11 @@ public class UpdateAccountHandler {
         }
 
         Instant now = Instant.now();
+        Timestamp timestamp = Timestamp.from(now);
         jdbcTemplate.update(
                 "UPDATE accounts SET status = ?, updated_at = ? WHERE id = ?",
                 command.status(),
-                now,
+                timestamp,
                 accountId
         );
 
@@ -61,12 +63,12 @@ public class UpdateAccountHandler {
 
         jdbcTemplate.update("""
                 INSERT INTO outbox (id, aggregate_type, aggregate_id, topic, payload, created_at)
-                VALUES (?, 'account', ?, 'account.events', ?, ?)
+                VALUES (?, 'account', ?, 'account.events', ?::jsonb, ?)
                 """,
                 eventId,
                 accountId.toString(),
                 payload.toString(),
-                now
+                timestamp
         );
     }
 }

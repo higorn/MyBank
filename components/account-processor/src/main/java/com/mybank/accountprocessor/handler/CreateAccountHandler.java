@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -27,6 +28,7 @@ public class CreateAccountHandler {
         String accountNumber = "ACC" + accountId.toString().replace("-", "").substring(0, 31);
         Instant now = Instant.now();
 
+        Timestamp timestamp = Timestamp.from(now);
         jdbcTemplate.update("""
                 INSERT INTO accounts (id, customer_id, account_number, type, currency, balance, status, created_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, 0, 'ACTIVE', ?, ?)
@@ -36,8 +38,8 @@ public class CreateAccountHandler {
                 accountNumber,
                 command.type(),
                 command.currency(),
-                now,
-                now
+                timestamp,
+                timestamp
         );
 
         UUID eventId = UUID.randomUUID();
@@ -53,12 +55,12 @@ public class CreateAccountHandler {
 
         jdbcTemplate.update("""
                 INSERT INTO outbox (id, aggregate_type, aggregate_id, topic, payload, created_at)
-                VALUES (?, 'account', ?, 'account.events', ?, ?)
+                VALUES (?, 'account', ?, 'account.events', ?::jsonb, ?)
                 """,
                 eventId,
                 accountId.toString(),
                 payload.toString(),
-                now
+                timestamp
         );
     }
 }

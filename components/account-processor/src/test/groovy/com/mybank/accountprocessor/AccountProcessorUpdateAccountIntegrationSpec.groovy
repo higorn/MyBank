@@ -64,7 +64,7 @@ class AccountProcessorUpdateAccountIntegrationSpec extends BaseIntegrationSpec {
                 }
 
         and: "an outbox row exists for ACCOUNT_UPDATED"
-        def outbox = jdbcTemplate.queryForList("SELECT * FROM outbox WHERE payload LIKE ?", "%ACCOUNT_UPDATED%")
-        outbox.any { it.payload?.contains("FROZEN") && it.payload?.contains(accountId) }
+        def outbox = jdbcTemplate.queryForList("SELECT * FROM outbox WHERE payload::text LIKE ?", "%ACCOUNT_UPDATED%")
+        outbox.any { it.payload?.toString()?.contains("FROZEN") && it.payload?.toString()?.contains(accountId) }
     }
 }

@@ -2,6 +2,7 @@ package com.mybank.accountprocessor
 
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ContextConfiguration
 import spock.lang.Specification
 
@@ -23,4 +24,12 @@ import spock.lang.Specification
 @ContextConfiguration
 @Import(IntegrationTestContextHolder)
 abstract class BaseIntegrationSpec extends Specification {
+
+    def cleanup() {
+        IntegrationTestContextHolder.context?.getBean(JdbcTemplate)?.with { JdbcTemplate jdbc ->
+            jdbc.execute("DELETE FROM transactions")
+            jdbc.execute("DELETE FROM outbox")
+            jdbc.execute("DELETE FROM accounts")
+        }
+    }
 }

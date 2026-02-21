@@ -56,7 +56,7 @@ class AccountProcessorKafkaRouteSpec extends Specification {
         and: "outbox row exists with ACCOUNT_CREATED"
         def outbox = jdbcTemplate.queryForList("SELECT * FROM outbox")
         outbox.size() >= 1
-        outbox.any { it.payload?.contains("ACCOUNT_CREATED") }
+        outbox.any { it.payload?.toString()?.contains("ACCOUNT_CREATED") }
     }
 
     def "duplicate CreateAccountCommand with same commandId is skipped (idempotency)"() {
@@ -82,7 +82,7 @@ class AccountProcessorKafkaRouteSpec extends Specification {
         accounts[0].currency == "EUR"
 
         and: "only one outbox row for this command"
-        def outbox = jdbcTemplate.queryForList("SELECT * FROM outbox WHERE payload LIKE ?", "%7ba7b810-9dad-11d1-80b4-00c04fd430c9%")
+        def outbox = jdbcTemplate.queryForList("SELECT * FROM outbox WHERE payload::text LIKE ?", "%7ba7b810-9dad-11d1-80b4-00c04fd430c9%")
         outbox.size() == 1
     }
 
