@@ -13,12 +13,13 @@ public class AccountProcessorApplication {
     }
 
     @Bean
-    public RouteBuilder placeholderRoute() {
+    public RouteBuilder accountCommandsRoute() {
         return new RouteBuilder() {
             @Override
             public void configure() {
-                from("timer:accountProcessor?period=60000")
-                        .log("Account Processor running");
+                from("kafka:account.commands?groupId=account-processor")
+                        .convertBodyTo(String.class)
+                        .to("bean:accountCommandRouter?method=route");
             }
         };
     }
