@@ -1,6 +1,8 @@
 package com.mybank.accountprocessor
 
+import org.apache.camel.CamelContext
 import org.apache.camel.ProducerTemplate
+import org.apache.camel.component.mock.MockEndpoint
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.jdbc.core.JdbcTemplate
@@ -20,10 +22,12 @@ class AccountProcessorKafkaRouteSpec extends Specification {
 
     ProducerTemplate producerTemplate
     JdbcTemplate jdbcTemplate
+    CamelContext camelContext
 
     def setup() {
         producerTemplate = IntegrationTestContextHolder.context.getBean(ProducerTemplate)
         jdbcTemplate = IntegrationTestContextHolder.context.getBean(JdbcTemplate)
+        camelContext = IntegrationTestContextHolder.context.getBean(CamelContext)
     }
 
     def "sending CreateAccountCommand through route results in account and outbox row"() {
@@ -80,5 +84,36 @@ class AccountProcessorKafkaRouteSpec extends Specification {
         and: "only one outbox row for this command"
         def outbox = jdbcTemplate.queryForList("SELECT * FROM outbox WHERE payload LIKE ?", "%7ba7b810-9dad-11d1-80b4-00c04fd430c9%")
         outbox.size() == 1
+    }
+
+    def "invalid JSON or failing command ends up in dead-letter queue after retries"() {
+        given: "a CloseAccountCommand for an account with non-zero balance (will fail)"
+        def accountId = java.util.UUID.randomUUID()
+        jdbcTemplate.update("""
+            INSERT INTO accounts (id, customer_id, account_number, type, currency, balance, status, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, 100, 'ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            """, accountId, "8ba7b810-9dad-11d1-80b4-00c04fd430c0", "ACC${accountId.toString().replace("-", "").take(31)}", "CHECKING", "USD")
+        def command = """
+        {
+            "commandId": "770e8400-e29b-41d4-a716-446655440002",
+            "commandType": "CLOSE_ACCOUNT",
+            "accountId": "${accountId}"
+        }
+        """.stripIndent().trim()
+
+        and: "mock endpoint expects the failed message"
+        def mockDlq = camelContext.getEndpoint("mock:deadLetterQueue", MockEndpoint)
+        mockDlq.expectedMinimumMessageCount(1)
+
+        when: "command is sent through the route (will fail - balance != 0)"
+        try {
+            producerTemplate.sendBody("direct:testAccountCommand", command)
+        } catch (Exception ignored) {
+            // Expected: route fails and sends to DLQ, ProducerTemplate rethrows
+        }
+
+        then: "message ends up in dead-letter queue after retries"
+        mockDlq.assertIsSatisfied(5000)
+        mockDlq.receivedExchanges.any { it.in.body?.contains("CLOSE_ACCOUNT") }
     }
 }

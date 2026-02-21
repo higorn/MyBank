@@ -19,6 +19,11 @@ public class TestRouteConfiguration {
         return new RouteBuilder() {
             @Override
             public void configure() {
+                onException(Exception.class)
+                        .maximumRedeliveries(3)
+                        .redeliveryDelay(100)
+                        .to("{{camel.dlq.uri}}");
+
                 from("direct:testAccountCommand")
                         .convertBodyTo(String.class)
                         .setHeader("commandId").jsonpath("$.commandId")

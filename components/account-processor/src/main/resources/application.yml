@@ -19,3 +19,5 @@ camel:
   component:
     kafka:
       brokers: localhost:9092
+  dlq:
+    uri: kafka:dead-letter.queue

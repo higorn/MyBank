@@ -18,6 +18,11 @@ public class AccountProcessorApplication {
         return new RouteBuilder() {
             @Override
             public void configure() {
+                onException(Exception.class)
+                        .maximumRedeliveries(3)
+                        .redeliveryDelay(1000)
+                        .to("{{camel.dlq.uri}}");
+
                 from("kafka:account.commands?groupId=account-processor")
                         .convertBodyTo(String.class)
                         .setHeader("commandId").jsonpath("$.commandId")

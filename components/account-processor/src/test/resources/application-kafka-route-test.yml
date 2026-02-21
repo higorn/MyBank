@@ -17,3 +17,5 @@ camel:
   component:
     kafka:
       brokers: localhost:9092
+  dlq:
+    uri: mock:deadLetterQueue
