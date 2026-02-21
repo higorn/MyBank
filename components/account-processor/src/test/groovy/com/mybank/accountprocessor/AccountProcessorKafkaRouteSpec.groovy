@@ -9,10 +9,10 @@ import org.springframework.test.context.ContextConfiguration
 import spock.lang.Specification
 
 /**
- * Step 7: Camel Route with Kafka Consumer – integration test.
+ * Step 7 & 8: Camel Route with Kafka Consumer and Idempotency – integration tests.
  * Uses direct: endpoint to simulate Kafka message flow (avoids EmbeddedKafka/Camel-Kafka integration issues).
- * Sends CreateAccountCommand JSON through the route, asserts row in accounts and outbox.
- * The production route consumes from kafka:account.commands; this test verifies the handler chain.
+ * Uses in-memory idempotency (no Docker/Redis required). For Redis-based idempotency tests, use profile
+ * kafka-route-test-with-redis with Docker or kafka-route-test-local with Redis on localhost:6379.
  */
 @SpringBootTest(classes = [AccountProcessorApplication, TestRouteConfiguration], properties = ["spring.profiles.active=kafka-route-test"])
 @ActiveProfiles("kafka-route-test")
@@ -55,5 +55,32 @@ class AccountProcessorKafkaRouteSpec extends Specification {
         def outbox = jdbcTemplate.queryForList("SELECT * FROM outbox")
         outbox.size() >= 1
         outbox.any { it.payload?.contains("ACCOUNT_CREATED") }
+    }
+
+    def "duplicate CreateAccountCommand with same commandId is skipped (idempotency)"() {
+        given: "a valid CreateAccountCommand JSON"
+        def command = """
+        {
+            "commandId": "660e8400-e29b-41d4-a716-446655440001",
+            "commandType": "CREATE_ACCOUNT",
+            "customerId": "7ba7b810-9dad-11d1-80b4-00c04fd430c9",
+            "type": "SAVINGS",
+            "currency": "EUR"
+        }
+        """.stripIndent().trim()
+
+        when: "same command is sent twice through the route"
+        producerTemplate.sendBody("direct:testAccountCommand", command)
+        producerTemplate.sendBody("direct:testAccountCommand", command)
+
+        then: "only one account row exists"
+        def accounts = jdbcTemplate.queryForList("SELECT * FROM accounts WHERE customer_id = ?", "7ba7b810-9dad-11d1-80b4-00c04fd430c9")
+        accounts.size() == 1
+        accounts[0].type == "SAVINGS"
+        accounts[0].currency == "EUR"
+
+        and: "only one outbox row for this command"
+        def outbox = jdbcTemplate.queryForList("SELECT * FROM outbox WHERE payload LIKE ?", "%7ba7b810-9dad-11d1-80b4-00c04fd430c9%")
+        outbox.size() == 1
     }
 }

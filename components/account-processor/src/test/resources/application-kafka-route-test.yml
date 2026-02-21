@@ -7,7 +7,7 @@ spring:
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
   kafka:
-    bootstrap-servers: ${spring.embedded.kafka.brokers}
+    bootstrap-servers: localhost:9092
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
@@ -16,4 +16,4 @@ spring:
 camel:
   component:
     kafka:
-      brokers: ${spring.embedded.kafka.brokers:localhost:9092}
+      brokers: localhost:9092

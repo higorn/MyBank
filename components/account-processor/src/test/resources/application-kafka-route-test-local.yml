@@ -1,0 +1,8 @@
+# Alternative to kafka-route-test: use localhost Redis instead of Testcontainers.
+# Use when Docker is not available: -Dspring.profiles.active=kafka-route-test,kafka-route-test-local
+# Requires Redis running on localhost:6379 (e.g. docker run -p 6379:6379 redis:7-alpine)
+spring:
+  data:
+    redis:
+      host: localhost
+      port: 6379
