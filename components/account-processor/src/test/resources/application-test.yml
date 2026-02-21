@@ -1,4 +1,20 @@
-# Test configuration - datasource, redis, kafka overridden by Testcontainers via @DynamicPropertySource
+# Test configuration - uses fixed hosts (docker-compose)
+# Start infrastructure first: cd infrastructure && docker-compose up -d
+
 spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/banking
+    username: banking
+    password: banking
+    driver-class-name: org.postgresql.Driver
+  data:
+    redis:
+      host: localhost
+      port: 6379
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
+
+camel:
+  component:
+    kafka:
+      brokers: localhost:9092

@@ -1,20 +1,15 @@
 package com.mybank.accountprocessor
 
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.context.ApplicationContext
-import spock.lang.Specification
-
 /**
  * Smoke test to verify the integration test setup.
- * Ensures Spring context loads with Testcontainers (PostgreSQL, Kafka, Redis).
+ * Ensures Spring context loads with PostgreSQL, Kafka, Redis.
+ * Requires infrastructure: cd infrastructure && docker-compose up -d
+ * Requires Java 17: export JAVA_HOME=/path/to/jdk17
  */
 class AccountProcessorIntegrationSmokeSpec extends BaseIntegrationSpec {
 
-    @Autowired
-    ApplicationContext applicationContext
-
-    def "Spring context loads with all containers"() {
+    def "Spring context loads with all services"() {
         expect:
-        applicationContext != null
+        IntegrationTestContextHolder.context != null
     }
 }
