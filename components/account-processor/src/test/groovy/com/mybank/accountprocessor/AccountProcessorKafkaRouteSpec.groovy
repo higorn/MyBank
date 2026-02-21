@@ -9,10 +9,8 @@ import org.springframework.test.context.ContextConfiguration
 import spock.lang.Specification
 
 /**
- * Step 7 & 8: Camel Route with Kafka Consumer and Idempotency – integration tests.
  * Uses direct: endpoint to simulate Kafka message flow (avoids EmbeddedKafka/Camel-Kafka integration issues).
- * Uses in-memory idempotency (no Docker/Redis required). For Redis-based idempotency tests, use profile
- * kafka-route-test-with-redis with Docker or kafka-route-test-local with Redis on localhost:6379.
+ * Uses in-memory idempotency (no Docker/Redis required).
  */
 @SpringBootTest(classes = [AccountProcessorApplication, TestRouteConfiguration], properties = ["spring.profiles.active=kafka-route-test"])
 @ActiveProfiles("kafka-route-test")
