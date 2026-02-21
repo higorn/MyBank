@@ -139,3 +139,15 @@ databaseChangeLog:
                   type: timestamp
         - sql:
             sql: CREATE INDEX idx_outbox_unpublished ON outbox(published_at) WHERE published_at IS NULL
+            dbms: postgresql
+  - changeSet:
+      id: 003b-create-outbox-index-h2
+      author: mybank
+      dbms: h2
+      changes:
+        - createIndex:
+            indexName: idx_outbox_unpublished
+            tableName: outbox
+            columns:
+              - column:
+                  name: published_at
