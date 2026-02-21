@@ -1,0 +1,4 @@
+# Test configuration - datasource, redis, kafka overridden by Testcontainers via @DynamicPropertySource
+spring:
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
