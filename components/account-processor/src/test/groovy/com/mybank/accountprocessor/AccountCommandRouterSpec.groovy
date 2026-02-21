@@ -8,10 +8,6 @@ import com.mybank.accountprocessor.handler.CreateAccountHandler
 import com.mybank.accountprocessor.handler.UpdateAccountHandler
 import spock.lang.Specification
 
-/**
- * Step 6: Command Router Bean – unit test.
- * Given JSON with commandType, when route, then correct handler is invoked.
- */
 class AccountCommandRouterSpec extends Specification {
 
     CommandParser commandParser = new CommandParser(new com.fasterxml.jackson.databind.ObjectMapper())

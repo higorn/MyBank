@@ -10,11 +10,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.ContextConfiguration
 import spock.lang.Specification
 
-/**
- * Test Case 1: Happy path – when a valid CreateAccountCommand is processed,
- * an account row is inserted with correct data and an outbox row is inserted
- * with the correct payload.
- */
+
 @SpringBootTest(classes = [AccountProcessorApplication], properties = ["spring.profiles.active=createaccount-handler-test"])
 @ActiveProfiles("createaccount-handler-test")
 @ContextConfiguration
@@ -68,9 +64,6 @@ class CreateAccountHandlerSpec extends Specification {
         outbox[0].payload.contains("createdAt")
     }
 
-    /**
-     * Test Case 4: Outbox payload structure – correct AccountCreatedEvent format per CONTRACTS.md.
-     */
     def "outbox payload has correct AccountCreatedEvent structure"() {
         given: "a valid CreateAccountCommand"
         def command = new CreateAccountCommand(

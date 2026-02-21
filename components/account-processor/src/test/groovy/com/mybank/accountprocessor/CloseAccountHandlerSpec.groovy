@@ -13,11 +13,6 @@ import org.springframework.test.context.ContextConfiguration
 import org.springframework.test.context.TestPropertySource
 import spock.lang.Specification
 
-/**
- * Step 5: CloseAccount Handler – TDD integration test.
- * Given account with balance=0, when CloseAccountCommand, then status=CLOSED, closed_at set, outbox row.
- * Negative test: balance != 0 → throw.
- */
 @SpringBootTest(classes = [AccountProcessorApplication], properties = ["spring.profiles.active=closeaccount-handler-test"])
 @ActiveProfiles("closeaccount-handler-test")
 @TestPropertySource(properties = ["spring.datasource.url=jdbc:h2:mem:banking-close;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1;INIT=CREATE DOMAIN IF NOT EXISTS jsonb AS text"])

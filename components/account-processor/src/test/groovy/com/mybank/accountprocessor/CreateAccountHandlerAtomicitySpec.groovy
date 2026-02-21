@@ -14,10 +14,7 @@ import org.springframework.test.context.ContextConfiguration
 import org.springframework.test.context.TestPropertySource
 import spock.lang.Specification
 
-/**
- * Test Case 2: Atomicity – when the outbox insert fails, the account insert is rolled back.
- * Both inserts must be in the same transaction.
- */
+
 @SpringBootTest(classes = [AccountProcessorApplication, AtomicityTestConfig], properties = ["spring.profiles.active=createaccount-handler-test,atomicity-test"])
 @ActiveProfiles(["createaccount-handler-test", "atomicity-test"])
 @TestPropertySource(properties = ["spring.datasource.url=jdbc:h2:mem:banking-atomicity;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1;INIT=CREATE DOMAIN IF NOT EXISTS jsonb AS text"])

@@ -8,9 +8,7 @@ import com.mybank.accountprocessor.command.CloseAccountCommand
 import java.io.IOException
 import com.mybank.accountprocessor.CommandParser
 
-/**
- * Unit tests for CommandParser - JSON parsing to command DTOs.
- */
+
 class CommandParserSpec extends Specification {
 
     CommandParser parser = new CommandParser(new ObjectMapper())

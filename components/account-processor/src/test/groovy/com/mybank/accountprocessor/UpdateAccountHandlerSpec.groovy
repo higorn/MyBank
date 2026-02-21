@@ -13,11 +13,7 @@ import org.springframework.test.context.ContextConfiguration
 import org.springframework.test.context.TestPropertySource
 import spock.lang.Specification
 
-/**
- * Step 4: UpdateAccount Handler – TDD integration test.
- * Given existing account, when UpdateAccountCommand (e.g. status=FROZEN),
- * then account updated and outbox row for AccountUpdatedEvent.
- */
+
 @SpringBootTest(classes = [AccountProcessorApplication], properties = ["spring.profiles.active=updateaccount-handler-test"])
 @ActiveProfiles("updateaccount-handler-test")
 @TestPropertySource(properties = ["spring.datasource.url=jdbc:h2:mem:banking-update;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1;INIT=CREATE DOMAIN IF NOT EXISTS jsonb AS text"])
