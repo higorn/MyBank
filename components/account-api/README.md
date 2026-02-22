@@ -41,6 +41,10 @@ Integration tests verify the full flow: Account API → Kafka → Account Proces
 1. Install `account-processor` in the local Maven repo: `cd components/account-processor && mvn install -Dmaven.test.skip=true`
 2. Docker running (for PostgreSQL, Kafka, Redis containers)
 
+**If you see "Could not find a valid Docker environment" or "Status 400":**
+- Ensure Docker Desktop is running
+- **Docker Desktop 29+**: Create `~/.docker-java.properties` with `api.version=1.44` (Docker API 1.32 is too old)
+
 **Run integration tests:**
 
 ```bash

@@ -46,11 +46,18 @@ class AccountApiIntegrationSpec extends Specification {
             .withPassword("banking")
 
     @Container
-    static KafkaContainer kafka = new KafkaContainer(DockerImageName.parse("apache/kafka:latest"))
+    static KafkaContainer kafka = new KafkaContainer(DockerImageName.parse("confluentinc/cp-kafka:7.5.0"))
 
     @Container
     static GenericContainer redis = new GenericContainer(DockerImageName.parse("redis:7-alpine"))
             .withExposedPorts(6379)
+
+    static {
+        // Ensure containers are started before Spring context loads (required for @DynamicPropertySource)
+        postgres.start()
+        kafka.start()
+        redis.start()
+    }
 
     @Autowired
     TestRestTemplate restTemplate
