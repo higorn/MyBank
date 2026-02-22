@@ -1,6 +1,9 @@
 # Account Processor - Local development configuration
 # Override via environment variables or external config
 
+server:
+  port: 8082
+
 spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/banking
