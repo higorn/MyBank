@@ -48,10 +48,11 @@ services:
       KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
       CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
     healthcheck:
-      test: ["CMD-SHELL", "kafka-cluster.sh cluster-id --bootstrap-server kafka:9092 || exit 1"]
-      interval: 30s
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list || exit 1"]
+      interval: 10s
       timeout: 10s
-      retries: 3
+      retries: 5
+      start_period: 30s
 
   account-processor:
     build:
