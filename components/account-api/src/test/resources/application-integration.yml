@@ -5,5 +5,3 @@ spring:
     username: banking
     password: banking
     driver-class-name: org.postgresql.Driver
-  kafka:
-    bootstrap-servers: localhost:9093
