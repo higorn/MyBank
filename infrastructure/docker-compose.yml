@@ -54,6 +54,19 @@ services:
       retries: 5
       start_period: 30s
 
+  account-api:
+    build:
+      context: ..
+      dockerfile: components/account-api/Dockerfile
+    container_name: mybank-account-api
+    ports:
+      - "8081:8081"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+
   account-processor:
     build:
       context: ../components/account-processor
