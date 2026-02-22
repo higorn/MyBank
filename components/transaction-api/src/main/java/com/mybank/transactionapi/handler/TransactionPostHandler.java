@@ -5,32 +5,36 @@ import com.mybank.transactionapi.dto.TransactionRequest;
 import com.mybank.transactionapi.producer.TransactionCommandProducer;
 import com.mybank.transactionapi.validation.TransactionRequestValidator;
 import com.mybank.transactionapi.validation.ValidationResult;
+import io.vertx.circuitbreaker.CircuitBreaker;
 import io.vertx.core.Handler;
 import io.vertx.core.Vertx;
 import io.vertx.ext.web.RoutingContext;
+import io.vertx.kafka.client.producer.RecordMetadata;
 
 import java.util.UUID;
 
 /**
- * Handles POST /transactions. Validates request, produces to Kafka, returns 202 with transactionId.
+ * Handles POST /transactions. Validates request, produces to Kafka via circuit breaker, returns 202 with transactionId.
  */
 public class TransactionPostHandler implements Handler<RoutingContext> {
 
     private static final String IDEMPOTENCY_KEY_HEADER = "X-Idempotency-Key";
 
     private final TransactionCommandProducer producer;
+    private final CircuitBreaker circuitBreaker;
     private final TransactionRequestValidator validator;
     private final ObjectMapper objectMapper;
     private final Vertx vertx;
 
-    public TransactionPostHandler(Vertx vertx, TransactionCommandProducer producer) {
-        this(vertx, producer, new TransactionRequestValidator(), new ObjectMapper());
+    public TransactionPostHandler(Vertx vertx, TransactionCommandProducer producer, CircuitBreaker circuitBreaker) {
+        this(vertx, producer, circuitBreaker, new TransactionRequestValidator(), new ObjectMapper());
     }
 
-    TransactionPostHandler(Vertx vertx, TransactionCommandProducer producer,
+    TransactionPostHandler(Vertx vertx, TransactionCommandProducer producer, CircuitBreaker circuitBreaker,
                           TransactionRequestValidator validator, ObjectMapper objectMapper) {
         this.vertx = vertx;
         this.producer = producer;
+        this.circuitBreaker = circuitBreaker;
         this.validator = validator;
         this.objectMapper = objectMapper;
     }
@@ -60,7 +64,8 @@ public class TransactionPostHandler implements Handler<RoutingContext> {
             }
 
             UUID transactionId = UUID.randomUUID();
-            producer.send(transactionId, idempotencyKey, request)
+            circuitBreaker.<RecordMetadata>execute(promise ->
+                    producer.send(transactionId, idempotencyKey, request).onComplete(promise))
                     .onSuccess(metadata -> {
                         ctx.response()
                                 .setStatusCode(202)
