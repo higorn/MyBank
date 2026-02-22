@@ -53,3 +53,24 @@ services:
       timeout: 10s
       retries: 5
       start_period: 30s
+
+  account-processor:
+    build:
+      context: ../components/account-processor
+      dockerfile: Dockerfile
+    container_name: mybank-account-processor
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/banking
+      SPRING_DATASOURCE_USERNAME: banking
+      SPRING_DATASOURCE_PASSWORD: banking
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      CAMEL_COMPONENT_KAFKA_BROKERS: kafka:29092
+      CAMEL_DLQ_URI: kafka:dead-letter.queue
