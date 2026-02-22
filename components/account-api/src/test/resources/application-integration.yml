@@ -1,0 +1,22 @@
+# Integration test profile - properties overridden by @DynamicPropertySource from Testcontainers
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/banking
+    username: banking
+    password: banking
+    driver-class-name: org.postgresql.Driver
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  kafka:
+    bootstrap-servers: localhost:9092
+
+camel:
+  component:
+    kafka:
+      brokers: localhost:9092
+  dlq:
+    uri: kafka:dead-letter.queue

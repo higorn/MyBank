@@ -32,3 +32,22 @@ mvn clean test
 ```
 
 Alternatively, configure [Maven Toolchains](https://maven.apache.org/guides/mini/guide-using-toolchains.html) with JDK 17 in `~/.m2/toolchains.xml`.
+
+## Integration Tests
+
+Integration tests verify the full flow: Account API → Kafka → Account Processor → PostgreSQL. They use Testcontainers (Docker required).
+
+**Prerequisites:**
+1. Install `account-processor` in the local Maven repo: `cd components/account-processor && mvn install -Dmaven.test.skip=true`
+2. Docker running (for PostgreSQL, Kafka, Redis containers)
+
+**Run integration tests:**
+
+```bash
+mvn test -Pintegration
+```
+
+This runs all tests including `AccountApiIntegrationSpec`, which asserts:
+- POST /accounts → command consumed → account persisted in DB
+- PUT /accounts/{id} → UpdateAccountCommand → status change (e.g. FROZEN)
+- DELETE /accounts/{id} → CloseAccountCommand → status CLOSED
