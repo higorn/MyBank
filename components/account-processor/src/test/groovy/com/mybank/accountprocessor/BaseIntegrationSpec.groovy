@@ -27,7 +27,6 @@ abstract class BaseIntegrationSpec extends Specification {
 
     def cleanup() {
         IntegrationTestContextHolder.context?.getBean(JdbcTemplate)?.with { JdbcTemplate jdbc ->
-            jdbc.execute("DELETE FROM transactions")
             jdbc.execute("DELETE FROM outbox")
             jdbc.execute("DELETE FROM accounts")
         }

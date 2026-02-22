@@ -52,7 +52,7 @@ class AccountProcessorErrorHandlingIntegrationSpec extends BaseIntegrationSpec {
     private List<String> consumeFromDeadLetterQueue(int timeoutSeconds) {
         def props = new Properties()
         props.put("bootstrap.servers", "localhost:9092")
-        props.put("group.id", "dlq-test-${UUID.randomUUID()}")
+        props.put("group.id", "dlq-test-${UUID.randomUUID()}".toString())
         props.put("key.deserializer", "org.apache.kafka.common.serialization.StringDeserializer")
         props.put("value.deserializer", "org.apache.kafka.common.serialization.StringDeserializer")
         props.put("auto.offset.reset", "earliest")

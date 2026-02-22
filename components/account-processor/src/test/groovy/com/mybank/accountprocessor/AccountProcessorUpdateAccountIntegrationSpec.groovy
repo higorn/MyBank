@@ -37,8 +37,8 @@ class AccountProcessorUpdateAccountIntegrationSpec extends BaseIntegrationSpec {
         kafkaTemplate.send("account.commands", createCommand)
         Awaitility.await()
                 .atMost(10, TimeUnit.SECONDS)
-                .until { jdbcTemplate.queryForList("SELECT * FROM accounts WHERE customer_id = ?", customerId.toString()).size() >= 1 }
-        def accounts = jdbcTemplate.queryForList("SELECT id FROM accounts WHERE customer_id = ?", customerId.toString())
+                .until { jdbcTemplate.queryForList("SELECT * FROM accounts WHERE customer_id = ?", customerId).size() >= 1 }
+        def accounts = jdbcTemplate.queryForList("SELECT id FROM accounts WHERE customer_id = ?", customerId)
         def accountId = accounts[0].id.toString()
 
         and: "an UpdateAccountCommand with status=FROZEN"
