@@ -15,6 +15,7 @@ import spock.lang.Specification
 
 import java.util.UUID
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -155,6 +156,30 @@ class AccountControllerSpec extends Specification {
                 .header("X-Idempotency-Key", "550e8400-e29b-41d4-a716-446655440001")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(requestBody))
+
+        then: "response is 400 Bad Request"
+        result.andExpect(status().isBadRequest())
+    }
+
+    def "DELETE /accounts/{id} with X-Idempotency-Key returns 202 and commandId"() {
+        given: "a valid account ID"
+        def accountId = "6ba7b810-9dad-11d1-80b4-00c04fd430c9"
+
+        when: "DELETE /accounts/{id} with X-Idempotency-Key header"
+        def result = mockMvc.perform(delete("/accounts/${accountId}")
+                .header("X-Idempotency-Key", "550e8400-e29b-41d4-a716-446655440002"))
+
+        then: "response is 202 Accepted with commandId"
+        result.andExpect(status().isAccepted())
+        result.andExpect(jsonPath('$.commandId').value("550e8400-e29b-41d4-a716-446655440002"))
+    }
+
+    def "DELETE /accounts/{id} without X-Idempotency-Key returns 400"() {
+        given: "a valid account ID"
+        def accountId = "6ba7b810-9dad-11d1-80b4-00c04fd430c9"
+
+        when: "DELETE /accounts/{id} without idempotency header"
+        def result = mockMvc.perform(delete("/accounts/${accountId}"))
 
         then: "response is 400 Bad Request"
         result.andExpect(status().isBadRequest())

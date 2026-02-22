@@ -1,5 +1,6 @@
 package com.mybank.accountapi.controller;
 
+import com.mybank.accountapi.dto.CloseAccountResponse;
 import com.mybank.accountapi.dto.CreateAccountRequest;
 import com.mybank.accountapi.dto.CreateAccountResponse;
 import com.mybank.accountapi.dto.UpdateAccountRequest;
@@ -44,6 +45,17 @@ public class AccountController {
             return ResponseEntity.badRequest().build();
         }
         UpdateAccountResponse response = accountCommandProducer.sendUpdateAccountCommand(idempotencyKey, id, request);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<CloseAccountResponse> closeAccount(
+            @RequestHeader(value = IDEMPOTENCY_KEY_HEADER, required = false) String idempotencyKey,
+            @PathVariable UUID id) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            return ResponseEntity.badRequest().build();
+        }
+        CloseAccountResponse response = accountCommandProducer.sendCloseAccountCommand(idempotencyKey, id);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
     }
 }

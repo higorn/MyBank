@@ -12,7 +12,7 @@ import spock.lang.Specification
  * Uses embedded Kafka for tests (no Docker required).
  */
 @EmbeddedKafka(partitions = 1)
-@SpringBootTest(classes = [AccountApiApplication])
+@SpringBootTest
 @ActiveProfiles("test")
 class AccountApiApplicationSpec extends Specification {
 

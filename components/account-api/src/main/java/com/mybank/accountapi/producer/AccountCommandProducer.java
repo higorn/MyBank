@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mybank.accountapi.dto.CreateAccountRequest;
 import com.mybank.accountapi.dto.CreateAccountResponse;
+import com.mybank.accountapi.dto.CloseAccountResponse;
 import com.mybank.accountapi.dto.UpdateAccountRequest;
 import com.mybank.accountapi.dto.UpdateAccountResponse;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -59,6 +60,22 @@ public class AccountCommandProducer {
             return new UpdateAccountResponse(UUID.fromString(key));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Failed to serialize UpdateAccountCommand", e);
+        }
+    }
+
+    public CloseAccountResponse sendCloseAccountCommand(String idempotencyKey, UUID accountId) {
+        String key = Objects.requireNonNull(idempotencyKey, "idempotencyKey must not be null");
+        try {
+            Map<String, Object> command = Map.of(
+                    "commandId", key,
+                    "commandType", "CLOSE_ACCOUNT",
+                    "accountId", Objects.requireNonNull(accountId, "accountId must not be null").toString()
+            );
+            String payload = objectMapper.writeValueAsString(command);
+            kafkaTemplate.send(TOPIC, key, payload);
+            return new CloseAccountResponse(UUID.fromString(key));
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Failed to serialize CloseAccountCommand", e);
         }
     }
 }

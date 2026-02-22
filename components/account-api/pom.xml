@@ -14,8 +14,8 @@
     <properties>
         <java.version>17</java.version>
         <spring-boot.version>3.2.3</spring-boot.version>
-        <spock.version>2.3-groovy-3.0</spock.version>
-        <groovy.version>3.0.19</groovy.version>
+        <spock.version>2.4-M4-groovy-4.0</spock.version>
+        <groovy.version>4.0.21</groovy.version>
     </properties>
 
     <profiles>
@@ -80,7 +80,7 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>org.codehaus.groovy</groupId>
+            <groupId>org.apache.groovy</groupId>
             <artifactId>groovy</artifactId>
             <version>${groovy.version}</version>
             <scope>test</scope>
@@ -144,7 +144,7 @@
             <plugin>
                 <groupId>org.codehaus.gmavenplus</groupId>
                 <artifactId>gmavenplus-plugin</artifactId>
-                <version>2.0.0</version>
+                <version>3.0.2</version>
                 <executions>
                     <execution>
                         <goals>
@@ -161,6 +161,7 @@
                 <configuration>
                     <source>${java.version}</source>
                     <target>${java.version}</target>
+                    <parameters>true</parameters>
                 </configuration>
             </plugin>
             <plugin>
