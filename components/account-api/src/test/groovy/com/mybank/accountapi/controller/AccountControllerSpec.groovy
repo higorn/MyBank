@@ -16,6 +16,7 @@ import spock.lang.Specification
 import java.util.UUID
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
@@ -109,6 +110,51 @@ class AccountControllerSpec extends Specification {
                 .header("X-Idempotency-Key", "550e8400-e29b-41d4-a716-446655440000")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json))
+
+        then: "response is 400 Bad Request"
+        result.andExpect(status().isBadRequest())
+    }
+
+    def "PUT /accounts/{id} with valid body and X-Idempotency-Key returns 202 and commandId"() {
+        given: "a valid UpdateAccountRequest with status FROZEN"
+        def accountId = "6ba7b810-9dad-11d1-80b4-00c04fd430c9"
+        def requestBody = '{"status":"FROZEN"}'
+
+        when: "PUT /accounts/{id} with X-Idempotency-Key header"
+        def result = mockMvc.perform(put("/accounts/${accountId}")
+                .header("X-Idempotency-Key", "550e8400-e29b-41d4-a716-446655440001")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestBody))
+
+        then: "response is 202 Accepted with commandId"
+        result.andExpect(status().isAccepted())
+        result.andExpect(jsonPath('$.commandId').value("550e8400-e29b-41d4-a716-446655440001"))
+    }
+
+    def "PUT /accounts/{id} without X-Idempotency-Key returns 400"() {
+        given: "a valid account ID"
+        def accountId = "6ba7b810-9dad-11d1-80b4-00c04fd430c9"
+        def requestBody = '{"status":"FROZEN"}'
+
+        when: "PUT /accounts/{id} without idempotency header"
+        def result = mockMvc.perform(put("/accounts/${accountId}")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestBody))
+
+        then: "response is 400 Bad Request"
+        result.andExpect(status().isBadRequest())
+    }
+
+    def "PUT /accounts/{id} with invalid accountId format returns 400"() {
+        given: "invalid account ID format"
+        def invalidAccountId = "not-a-uuid"
+        def requestBody = '{"status":"FROZEN"}'
+
+        when: "PUT /accounts/{id} with invalid UUID"
+        def result = mockMvc.perform(put("/accounts/${invalidAccountId}")
+                .header("X-Idempotency-Key", "550e8400-e29b-41d4-a716-446655440001")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestBody))
 
         then: "response is 400 Bad Request"
         result.andExpect(status().isBadRequest())
