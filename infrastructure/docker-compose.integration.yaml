@@ -55,9 +55,7 @@ services:
       start_period: 30s
 
   account-processor:
-    build:
-      context: ../components/account-processor
-      dockerfile: Dockerfile
+    image: account-processor:latest
     container_name: mybank-test-account-processor
     depends_on:
       postgres:

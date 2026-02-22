@@ -55,9 +55,7 @@ services:
       start_period: 30s
 
   account-api:
-    build:
-      context: ../components/account-api
-      dockerfile: Dockerfile
+    image: account-api:latest
     container_name: mybank-account-api
     ports:
       - "8081:8081"
@@ -68,9 +66,7 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
 
   account-processor:
-    build:
-      context: ../components/account-processor
-      dockerfile: Dockerfile
+    image: account-processor:latest
     container_name: mybank-account-processor
     depends_on:
       postgres:
