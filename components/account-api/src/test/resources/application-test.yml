@@ -1,0 +1,4 @@
+# Test profile - uses embedded Kafka when @EmbeddedKafka is present
+spring:
+  kafka:
+    bootstrap-servers: ${spring.embedded.kafka.brokers:localhost:9092}
