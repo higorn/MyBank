@@ -1,6 +1,5 @@
 package com.mybank.accountapi
 
-import com.mybank.accountprocessor.AccountProcessorApplication
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.client.TestRestTemplate
@@ -10,14 +9,6 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
-import org.testcontainers.containers.GenericContainer
-import org.testcontainers.containers.KafkaContainer
-import org.testcontainers.containers.PostgreSQLContainer
-import org.testcontainers.junit.jupiter.Container
-import org.testcontainers.junit.jupiter.Testcontainers
-import org.testcontainers.utility.DockerImageName
 import spock.lang.Specification
 
 import java.util.concurrent.TimeUnit
@@ -26,63 +17,27 @@ import static org.awaitility.Awaitility.await
 
 /**
  * BDD integration spec: full flow Account API → Kafka → Account Processor → DB.
- * Uses Testcontainers for Kafka, PostgreSQL, and Redis.
+ * Uses docker-compose.integration.yaml for Postgres, Kafka, Redis, account-processor.
  *
- * Prerequisite: mvn install in account-processor (so it's in local repo).
+ * Prerequisite: docker compose -f docker-compose.integration.yaml up -d (from infrastructure/)
  */
-@Testcontainers
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    classes = [AccountApiApplication, AccountProcessorApplication]
+    classes = [AccountApiApplication]
 )
 @ActiveProfiles("integration")
-@org.springframework.context.annotation.Import(com.mybank.accountapi.IntegrationTestContextHolder)
 class AccountApiIntegrationSpec extends Specification {
-
-    @Container
-    static PostgreSQLContainer postgres = new PostgreSQLContainer(DockerImageName.parse("postgres:15-alpine"))
-            .withDatabaseName("banking")
-            .withUsername("banking")
-            .withPassword("banking")
-
-    @Container
-    static KafkaContainer kafka = new KafkaContainer(DockerImageName.parse("confluentinc/cp-kafka:7.5.0"))
-
-    @Container
-    static GenericContainer redis = new GenericContainer(DockerImageName.parse("redis:7-alpine"))
-            .withExposedPorts(6379)
-
-    static {
-        // Ensure containers are started before Spring context loads (required for @DynamicPropertySource)
-        postgres.start()
-        kafka.start()
-        redis.start()
-    }
 
     @Autowired
     TestRestTemplate restTemplate
 
+    @Autowired
     JdbcTemplate jdbcTemplate
-
-    def setup() {
-        jdbcTemplate = com.mybank.accountapi.IntegrationTestContextHolder.context.getBean(JdbcTemplate)
-    }
 
     def cleanup() {
         jdbcTemplate?.execute("DELETE FROM transactions")
         jdbcTemplate?.execute("DELETE FROM outbox")
         jdbcTemplate?.execute("DELETE FROM accounts")
-    }
-
-    @DynamicPropertySource
-    static void configureProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", { postgres.getJdbcUrl() })
-        registry.add("spring.datasource.username", { postgres.getUsername() })
-        registry.add("spring.datasource.password", { postgres.getPassword() })
-        registry.add("spring.kafka.bootstrap-servers", { kafka.getBootstrapServers() })
-        registry.add("spring.data.redis.host", { redis.getHost() })
-        registry.add("spring.data.redis.port", { redis.getMappedPort(6379).toString() })
-        registry.add("camel.component.kafka.brokers", { kafka.getBootstrapServers() })
     }
 
     def "POST /accounts produces command consumed by Account Processor and persists to DB"() {

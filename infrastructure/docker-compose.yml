@@ -56,8 +56,8 @@ services:
 
   account-api:
     build:
-      context: ..
-      dockerfile: components/account-api/Dockerfile
+      context: ../components/account-api
+      dockerfile: Dockerfile
     container_name: mybank-account-api
     ports:
       - "8081:8081"
