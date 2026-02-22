@@ -1,0 +1,75 @@
+---
+description: Java testing standards - Spock framework with BDD style
+globs: "**/*Spec.groovy"
+alwaysApply: false
+---
+
+# Java Testing Standards
+
+Use Spock for all Java project tests. Write specs in Groovy with BDD-style blocks.
+
+## Framework
+
+- **Always use Spock** — never JUnit for new tests
+- Extend `spock.lang.Specification`
+- Name spec files `*Spec.groovy` (e.g. `AccountControllerSpec.groovy`)
+
+## BDD Style (given/when/then)
+
+Structure each feature method with explicit blocks:
+
+```groovy
+def "descriptive feature name"() {
+    given: "setup context"
+    def request = new CreateAccountRequest(...)
+
+    when: "action is performed"
+    def result = service.doSomething(request)
+
+    then: "expected outcome"
+    result.status == "OK"
+}
+```
+
+### Block usage
+
+| Block | Purpose |
+|-------|---------|
+| `given:` | Setup preconditions and test data |
+| `when:` | Perform the action under test |
+| `then:` | Assert expected outcomes |
+
+### Optional blocks
+
+- `expect:` — for single-statement specs (setup + assertion combined)
+- `where:` — for data-driven tests (parameterized specs)
+- `and:` — to subdivide blocks for readability
+
+### Examples
+
+```groovy
+// ✅ GOOD - Clear given/when/then
+def "POST /accounts with valid body returns 202"() {
+    given: "a valid CreateAccountRequest"
+    def request = new CreateAccountRequest(customerId, "CHECKING", "USD")
+
+    when: "POST /accounts with X-Idempotency-Key header"
+    def result = mockMvc.perform(post("/accounts").content(...))
+
+    then: "response is 202 Accepted"
+    result.andExpect(status().isAccepted())
+}
+
+// ❌ BAD - No BDD structure, JUnit-style
+@Test
+void testCreateAccount() {
+    var request = new CreateAccountRequest(...);
+    var result = mockMvc.perform(post("/accounts").content(...));
+    assert result.andReturn().getResponse().getStatus() == 202;
+}
+```
+
+## Naming
+
+- Use descriptive feature names as strings: `"POST /accounts without X-Idempotency-Key returns 400"`
+- Block labels (after `given:`, `when:`, `then:`) should briefly describe intent
