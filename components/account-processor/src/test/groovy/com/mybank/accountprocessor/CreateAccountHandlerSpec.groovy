@@ -46,7 +46,6 @@ class CreateAccountHandlerSpec extends Specification {
         accounts[0].customer_id.toString() == "6ba7b810-9dad-11d1-80b4-00c04fd430c8"
         accounts[0].type == "CHECKING"
         accounts[0].currency == "USD"
-        accounts[0].balance == 0
         accounts[0].status == "ACTIVE"
         accounts[0].account_number != null
         accounts[0].account_number.length() > 0

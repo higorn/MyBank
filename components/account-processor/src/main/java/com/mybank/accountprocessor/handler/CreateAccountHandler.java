@@ -1,15 +1,16 @@
 package com.mybank.accountprocessor.handler;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.mybank.accountprocessor.command.CreateAccountCommand;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.UUID;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.Timestamp;
-import java.time.Instant;
-import java.util.UUID;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.mybank.accountprocessor.command.CreateAccountCommand;
 
 @Component
 public class CreateAccountHandler {
@@ -30,8 +31,8 @@ public class CreateAccountHandler {
 
         Timestamp timestamp = Timestamp.from(now);
         jdbcTemplate.update("""
-                INSERT INTO accounts (id, customer_id, account_number, type, currency, balance, status, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, 0, 'ACTIVE', ?, ?)
+                INSERT INTO accounts (id, customer_id, account_number, type, currency, status, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, 'ACTIVE', ?, ?)
                 """,
                 accountId,
                 UUID.fromString(command.customerId()),

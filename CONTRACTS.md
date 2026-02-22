@@ -281,9 +281,9 @@ For `DEPOSIT`: omit `fromAccountId`. For `WITHDRAWAL`: omit `toAccountId`.
 
 ---
 
-### Query API
+### Account API – Read Endpoints
 
-Base URL: `http://localhost:8082` (configurable)
+*Same base URL as Account API: `http://localhost:8081`. Reads from CQRS Read DB.*
 
 #### GET /accounts/{id}
 

@@ -1,15 +1,43 @@
 services:
-  postgres:
+  account-db:
     image: postgres:15-alpine
-    container_name: mybank-postgres
+    container_name: mybank-account-db
     environment:
-      POSTGRES_DB: banking
+      POSTGRES_DB: account-db
       POSTGRES_USER: banking
       POSTGRES_PASSWORD: banking
     ports:
       - "5432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U banking -d banking"]
+      test: ["CMD-SHELL", "pg_isready -U banking -d account-db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+  transaction-db:
+    image: postgres:15-alpine
+    container_name: mybank-transaction-db
+    environment:
+      POSTGRES_DB: transaction-db
+      POSTGRES_USER: banking
+      POSTGRES_PASSWORD: banking
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U banking -d transaction-db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+  read-db:
+    image: postgres:15-alpine
+    container_name: mybank-read-db
+    environment:
+      POSTGRES_DB: read-db
+      POSTGRES_USER: banking
+      POSTGRES_PASSWORD: banking
+    ports:
+      - "5434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U banking -d read-db"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -66,17 +94,17 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
 
   account-processor:
-    image: account-processor:latest
+    image: cr.higorn.dev/mybank-account-processor:latest
     container_name: mybank-account-processor
     depends_on:
-      postgres:
+      account-db:
         condition: service_healthy
       redis:
         condition: service_healthy
       kafka:
         condition: service_healthy
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/banking
+      SPRING_DATASOURCE_URL: jdbc:postgresql://account-db:5432/account-db
       SPRING_DATASOURCE_USERNAME: banking
       SPRING_DATASOURCE_PASSWORD: banking
       SPRING_DATA_REDIS_HOST: redis

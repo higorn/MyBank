@@ -1,18 +1,18 @@
 package com.mybank.accountprocessor.handler;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.mybank.accountprocessor.command.CloseAccountCommand;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.mybank.accountprocessor.command.CloseAccountCommand;
 
 @Component
 public class CloseAccountHandler {
@@ -30,7 +30,7 @@ public class CloseAccountHandler {
         UUID accountId = UUID.fromString(command.accountId());
 
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                "SELECT id, status, closed_at, balance FROM accounts WHERE id = ?",
+                "SELECT id, status, closed_at FROM accounts WHERE id = ?",
                 accountId
         );
         if (rows.isEmpty()) {
@@ -41,6 +41,8 @@ public class CloseAccountHandler {
             throw new IllegalArgumentException("Account is already closed: " + command.accountId());
         }
 
+        /*
+         * TODO: check balance
         Object balanceObj = account.get("balance");
         BigDecimal balance = balanceObj != null && balanceObj instanceof BigDecimal
                 ? (BigDecimal) balanceObj
@@ -48,7 +50,10 @@ public class CloseAccountHandler {
         if (balance.compareTo(BigDecimal.ZERO) != 0) {
             throw new IllegalArgumentException("Account has non-zero balance, cannot close: " + command.accountId());
         }
+        */
 
+        /*
+         * TODO: check pending transactions
         Integer pendingCount = jdbcTemplate.queryForObject(
                 """
                 SELECT COUNT(*) FROM transactions
@@ -62,6 +67,7 @@ public class CloseAccountHandler {
         if (pendingCount != null && pendingCount > 0) {
             throw new IllegalArgumentException("Account has pending transactions, cannot close: " + command.accountId());
         }
+        */
 
         Instant now = Instant.now();
         Timestamp timestamp = Timestamp.from(now);

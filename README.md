@@ -6,6 +6,7 @@ A high-throughput, resilient banking application architecture designed to handle
 
 - [Overview](#overview)
 - [Architecture Diagram](#architecture-diagram)
+- [Database per Service](#database-per-service)
 - [Throughput Context](#throughput-context)
 - [Components](#components)
 - [Data Flow](#data-flow)
@@ -14,7 +15,9 @@ A high-throughput, resilient banking application architecture designed to handle
 - [Patterns](#patterns)
 - [Account Lifecycle](#account-lifecycle)
 - [Balance Update Flow](#balance-update-flow)
-- [Query API](#query-api)
+- [Event-Driven Coordination](#event-driven-coordination)
+- [CQRS Read Model](#cqrs-read-model)
+- [Account API (Commands + Reads)](#account-api-commands--reads)
 - [Tech Stack](#tech-stack)
 - [High Availability](#high-availability)
 
@@ -53,8 +56,7 @@ flowchart TB
             TxAPI["Transaction Ingestion API<br/>POST /transactions<br/>Idempotency key"]
         end
         subgraph SpringAPI["Spring Boot"]
-            AccAPI["Account Management API<br/>POST/PUT/DELETE /accounts"]
-            QueryAPI["Query API<br/>GET /accounts, /transactions"]
+            AccAPI["Account API<br/>POST/PUT/DELETE /accounts<br/>GET /accounts, /transactions"]
             AdminAPI["Admin / Operations<br/>Health, Metrics"]
         end
     end
@@ -77,37 +79,46 @@ flowchart TB
 
     subgraph Data["Data Layer"]
         direction TB
-        PG[("PostgreSQL<br/>• accounts<br/>• transactions<br/>• outbox")]
+        AccDB[("Account DB<br/>• accounts (metadata)<br/>• outbox")]
+        TxDB[("Transaction DB<br/>• account_balances<br/>• transactions<br/>• outbox")]
+        ReadDB[("Read DB<br/>• account_summary<br/>• account_transactions")]
         Redis[("Redis<br/>• Idempotency keys<br/>• Cache<br/>• Rate limiting")]
     end
 
     subgraph Outbox["Outbox Poller"]
-        Poller["Reads outbox table<br/>Publishes to Kafka"]
+        Poller["Polls both outbox tables<br/>Publishes to Kafka"]
+    end
+
+    subgraph Sync["Read Model Sync"]
+        RMSync["Event Consumer<br/>Consumes account.events<br/>+ transaction.events"]
     end
 
     Client --> ALB
     ALB --> TxAPI
     ALB --> AccAPI
-    ALB --> QueryAPI
     ALB --> AdminAPI
 
     TxAPI -->|"Produce"| TxCmd
     TxCmd --> TxProc
-    TxProc -->|"Atomic: UPDATE balance,<br/>INSERT tx, INSERT outbox"| PG
+    TxProc -->|"Atomic: UPDATE account_balances,<br/>INSERT tx, INSERT outbox"| TxDB
     TxProc --> Redis
-    PG --> Poller
+    AccEvt -->|"Consumes"| TxProc
+    TxDB --> Poller
+    AccDB --> Poller
     Poller -->|"Publish"| TxEvt
     Poller -->|"Publish"| AccEvt
+    TxEvt -->|"Consumes"| RMSync
+    AccEvt -->|"Consumes"| RMSync
+    RMSync -->|"Writes"| ReadDB
     TxProc -.->|"On failure"| DLQ
 
     AccAPI -->|"Produce"| AccCmd
+    AccAPI -->|"Read (cache miss)"| ReadDB
+    AccAPI -->|"Read (cache hit)"| Redis
     AccCmd --> AccProc
-    AccProc -->|"INSERT/UPDATE accounts<br/>+ outbox"| PG
+    AccProc -->|"INSERT/UPDATE accounts<br/>+ outbox"| AccDB
     AccProc --> Redis
     AccProc -.->|"On failure"| DLQ
-
-    QueryAPI -->|"Read (cache miss)"| PG
-    QueryAPI -->|"Read (cache hit)"| Redis
 ```
 
 ### Transaction Flow Sequence
@@ -138,7 +149,7 @@ sequenceDiagram
         P->>R: Store idempotency result
     end
 
-    loop Outbox polling
+    loop Outbox polling (account DB + transaction DB)
         O->>DB: SELECT * FROM outbox WHERE published_at IS NULL
         DB-->>O: Rows
         O->>K: Produce to transaction.events, account.events
@@ -159,29 +170,33 @@ flowchart TB
         direction TB
         subgraph Apis["APIs"]
             TxIngest["Transaction Ingestion"]
-            AccMgmt["Account Management"]
-            Query["Query"]
+            AccMgmt["Account Management + Query"]
         end
         subgraph Backend["Backend"]
             Processors["Camel Processors"]
+            ReadSync["Read Model Sync"]
             Kafka["Kafka"]
         end
         subgraph Storage["Storage"]
-            PG["PostgreSQL"]
+            AccDB["Account DB (PostgreSQL)"]
+            TxDB["Transaction DB (PostgreSQL)"]
+            ReadDB["Read DB (PostgreSQL)"]
             Redis["Redis"]
         end
     end
 
     Customer --> TxIngest
-    Customer --> Query
+    Customer --> AccMgmt
     Admin --> AccMgmt
-    Admin --> Query
     TxIngest --> Kafka
     AccMgmt --> Kafka
-    Query --> PG
-    Query --> Redis
+    AccMgmt --> ReadDB
+    AccMgmt --> Redis
     Kafka --> Processors
-    Processors --> PG
+    Kafka --> ReadSync
+    ReadSync --> ReadDB
+    Processors --> AccDB
+    Processors --> TxDB
     Processors --> Redis
 ```
 
@@ -199,6 +214,24 @@ Kafka can handle millions of messages per second; the main constraints are datab
 
 ---
 
+## Database per Service
+
+Each processor owns its own database to enable **independent deployment, scaling, and schema evolution**:
+
+| Database | Owner | Tables | Purpose |
+|----------|-------|--------|---------|
+| **Account DB** | Account Processor | `accounts`, `outbox` | Account metadata (customer, type, status). No balance. |
+| **Transaction DB** | Transaction Processor | `account_balances`, `transactions`, `outbox` | Balances and transaction history. |
+
+**Key design decisions:**
+
+- **Transaction Processor owns balance** – All balance changes are transactional; validation and update happen atomically in the Transaction Processor.
+- **Event-driven coordination** – Account Processor publishes `AccountCreatedEvent`, `AccountUpdatedEvent`, `AccountClosedEvent`. Transaction Processor consumes these to create/update `account_balances` and enforce account status (e.g., reject transactions for closed accounts).
+- **Close account validation** – Account Processor validates `balance = 0` before closing by calling Transaction Processor's internal API (e.g., `GET /internal/accounts/{id}/balance`).
+- **CQRS Read Model** – Read DB holds denormalized data (account + balance merged). Read Model Sync consumes `account.events` and `transaction.events` to populate it. Account API is the single read source.
+
+---
+
 ## Components
 
 ### API Layer
@@ -206,23 +239,25 @@ Kafka can handle millions of messages per second; the main constraints are datab
 | Component | Technology | Purpose |
 |-----------|------------|---------|
 | **Transaction Ingestion API** | Vert.x | High-throughput `POST /transactions`, idempotency key, publishes to Kafka |
-| **Account Management API** | Spring Boot | `POST/PUT/DELETE /accounts` for create, update, close |
-| **Query API** | Spring Boot | `GET /accounts`, `GET /transactions` – reads from DB/cache |
+| **Account API** | Spring Boot | `POST/PUT/DELETE /accounts` (commands) + `GET /accounts`, `GET /transactions` (reads) – single entry point for account operations |
 | **Admin / Operations** | Spring Boot | Health checks, metrics, circuit breaker status |
 
 ### Processing Layer
 
 | Component | Technology | Purpose |
 |-----------|------------|---------|
-| **Transaction Processor** | Camel | Consumes `transaction.commands`, validates, updates balance, writes DB + outbox |
-| **Account Processor** | Camel | Consumes `account.commands`, creates/updates/closes accounts, writes DB + outbox |
-| **Outbox Poller** | Spring Boot / Camel | Reads outbox table, publishes events to Kafka |
+| **Transaction Processor** | Camel | Consumes `transaction.commands` and `account.events`, validates, updates `account_balances`, writes transactions + outbox |
+| **Account Processor** | Camel | Consumes `account.commands`, creates/updates/closes accounts (metadata only), writes DB + outbox |
+| **Outbox Poller** | Spring Boot / Camel | Polls outbox tables in both Account DB and Transaction DB, publishes events to Kafka |
+| **Read Model Sync** | Spring Boot + Camel/Kafka | Consumes `account.events` and `transaction.events`, populates Read DB (CQRS projector) |
 
 ### Data Layer
 
 | Store | Purpose |
 |-------|---------|
-| **PostgreSQL** | Accounts, transactions, outbox – source of truth |
+| **Account DB (PostgreSQL)** | Account metadata, account outbox – owned by Account Processor |
+| **Transaction DB (PostgreSQL)** | Account balances, transactions, transaction outbox – owned by Transaction Processor |
+| **Read DB (PostgreSQL)** | Denormalized read model (account_summary, account_transactions) – populated by Read Model Sync |
 | **Redis** | Idempotency keys, cache, rate limiting |
 | **Kafka** | Event streaming, audit log, replay |
 
@@ -235,20 +270,21 @@ Kafka can handle millions of messages per second; the main constraints are datab
 1. Client → `POST /transactions` with `X-Idempotency-Key`
 2. Vert.x API → validate → produce to `transaction.commands`
 3. Vert.x API → `202 Accepted` with transaction ID
-4. Camel consumer → read from `transaction.commands`
-5. Camel → idempotency check (Redis) → if duplicate, skip
-6. Camel → validate, fraud check
-7. Camel → DB transaction: `UPDATE accounts`, `INSERT transactions`, `INSERT outbox`
-8. Outbox poller → publish to `transaction.events`, `account.events`
-9. Query API reads from DB/cache for balance and history
+4. Transaction Processor → read from `transaction.commands`
+5. Transaction Processor → idempotency check (Redis) → if duplicate, skip
+6. Transaction Processor → validate (sufficient balance, account status from `account_balances`)
+7. Transaction Processor → DB transaction: `UPDATE account_balances`, `INSERT transactions`, `INSERT outbox`
+8. Outbox poller → publish to `transaction.events`
+9. Read Model Sync consumes event → updates Read DB
+10. Account API reads from Read DB (or cache) for balance and history
 
 ### Account Lifecycle
 
 | Action | Flow |
 |--------|------|
-| **Create** | `POST /accounts` → `account.commands` → Account Processor → `INSERT accounts` + outbox |
-| **Update** | `PUT /accounts/:id` → `account.commands` → Account Processor → `UPDATE accounts` + outbox |
-| **Close** | `DELETE /accounts/:id` → `account.commands` → Account Processor → soft delete + outbox |
+| **Create** | `POST /accounts` → `account.commands` → Account Processor → `INSERT accounts` + outbox → `AccountCreatedEvent` → Transaction Processor creates `account_balances` with balance=0 |
+| **Update** | `PUT /accounts/:id` → `account.commands` → Account Processor → `UPDATE accounts` + outbox → `AccountUpdatedEvent` → Transaction Processor updates account status in `account_balances` |
+| **Close** | `DELETE /accounts/:id` → `account.commands` → Account Processor → validates balance=0 via Transaction Processor API → soft delete + outbox → `AccountClosedEvent` → Transaction Processor marks account closed |
 
 ---
 
@@ -267,7 +303,9 @@ Kafka can handle millions of messages per second; the main constraints are datab
 
 ## Data Model
 
-### Accounts Table
+### Account DB (Account Processor)
+
+**accounts** – metadata only, no balance:
 
 ```sql
 CREATE TABLE accounts (
@@ -276,7 +314,6 @@ CREATE TABLE accounts (
     account_number  VARCHAR(34) UNIQUE NOT NULL,
     type            VARCHAR(20),      -- CHECKING, SAVINGS, etc.
     currency        VARCHAR(3),
-    balance         DECIMAL(18,2) DEFAULT 0,
     status          VARCHAR(20),      -- ACTIVE, FROZEN, CLOSED
     created_at      TIMESTAMP,
     updated_at      TIMESTAMP,
@@ -284,7 +321,24 @@ CREATE TABLE accounts (
 );
 ```
 
-### Transactions Table
+**outbox** – for account.events (same structure as below).
+
+### Transaction DB (Transaction Processor)
+
+**account_balances** – balance owned by Transaction Processor:
+
+```sql
+CREATE TABLE account_balances (
+    account_id      UUID PRIMARY KEY,
+    balance         DECIMAL(18,2) NOT NULL DEFAULT 0,
+    currency        VARCHAR(3),
+    status          VARCHAR(20),      -- ACTIVE, FROZEN, CLOSED (synced from account.events)
+    version         BIGINT DEFAULT 0,  -- for optimistic locking
+    updated_at      TIMESTAMP
+);
+```
+
+**transactions**:
 
 ```sql
 CREATE TABLE transactions (
@@ -305,7 +359,7 @@ CREATE INDEX idx_transactions_to_account ON transactions(to_account_id);
 CREATE INDEX idx_transactions_created_at ON transactions(created_at);
 ```
 
-### Outbox Table
+**outbox** – for transaction.events:
 
 ```sql
 CREATE TABLE outbox (
@@ -320,6 +374,46 @@ CREATE TABLE outbox (
 
 CREATE INDEX idx_outbox_unpublished ON outbox(published_at) WHERE published_at IS NULL;
 ```
+
+### Read DB (Read Model Sync)
+
+**account_summary** – denormalized account + balance (populated from events):
+
+```sql
+CREATE TABLE account_summary (
+    id              UUID PRIMARY KEY,
+    customer_id     UUID NOT NULL,
+    account_number  VARCHAR(34) UNIQUE NOT NULL,
+    type            VARCHAR(20),
+    currency        VARCHAR(3),
+    balance         DECIMAL(18,2) NOT NULL DEFAULT 0,
+    status          VARCHAR(20),
+    created_at      TIMESTAMP,
+    updated_at      TIMESTAMP
+);
+```
+
+**account_transactions** – transaction history (populated from TransactionCompletedEvent):
+
+```sql
+CREATE TABLE account_transactions (
+    id              UUID PRIMARY KEY,
+    from_account_id UUID,
+    to_account_id   UUID,
+    amount          DECIMAL(18,2) NOT NULL,
+    type            VARCHAR(20),
+    currency        VARCHAR(3),
+    status          VARCHAR(20),
+    created_at      TIMESTAMP,
+    completed_at    TIMESTAMP
+);
+
+CREATE INDEX idx_account_transactions_from ON account_transactions(from_account_id);
+CREATE INDEX idx_account_transactions_to ON account_transactions(to_account_id);
+CREATE INDEX idx_account_transactions_created ON account_transactions(created_at);
+```
+
+*Query "transactions for account X" with `WHERE from_account_id = X OR to_account_id = X`.*
 
 ---
 
@@ -360,24 +454,24 @@ CREATE INDEX idx_outbox_unpublished ON outbox(published_at) WHERE published_at I
 |----------|--------|------------|
 | `POST /accounts` | Create account | Customer exists, no duplicate |
 | `PUT /accounts/:id` | Update account | Account exists, not closed |
-| `DELETE /accounts/:id` | Close account | Balance = 0, no pending transactions |
+| `DELETE /accounts/:id` | Close account | Balance = 0 (via Transaction Processor API), no pending transactions |
 
 ---
 
 ## Balance Update Flow
 
-When a transaction is processed, the **Transaction Processor** executes a single atomic DB transaction:
+When a transaction is processed, the **Transaction Processor** executes a single atomic DB transaction in its own database:
 
 ```sql
 BEGIN;
 
--- Debit source account
-UPDATE accounts SET balance = balance - :amount, updated_at = NOW()
-WHERE id = :from_account_id AND status = 'ACTIVE';
+-- Debit source account (in account_balances)
+UPDATE account_balances SET balance = balance - :amount, version = version + 1, updated_at = NOW()
+WHERE account_id = :from_account_id AND status = 'ACTIVE';
 
 -- Credit destination account
-UPDATE accounts SET balance = balance + :amount, updated_at = NOW()
-WHERE id = :to_account_id AND status = 'ACTIVE';
+UPDATE account_balances SET balance = balance + :amount, version = version + 1, updated_at = NOW()
+WHERE account_id = :to_account_id AND status = 'ACTIVE';
 
 -- Record the transaction
 INSERT INTO transactions (id, from_account_id, to_account_id, amount, type, ...);
@@ -388,15 +482,49 @@ INSERT INTO outbox (id, topic, payload, ...);
 COMMIT;
 ```
 
-For concurrency, use `SELECT ... FOR UPDATE` to lock account rows before updating.
+For concurrency, use `SELECT ... FOR UPDATE` on `account_balances` rows before updating.
 
 ---
 
-## Query API
+## Event-Driven Coordination
 
-The Query API **reads from the database (PostgreSQL)**, with optional Redis caching for hot accounts.
+The Transaction Processor consumes `account.events` to keep `account_balances` in sync:
 
-- **Read path:** Query API → Redis (cache hit) or PostgreSQL (cache miss)
+| Event | Transaction Processor Action |
+|-------|------------------------------|
+| **AccountCreatedEvent** | `INSERT INTO account_balances` with balance=0 |
+| **AccountUpdatedEvent** | `UPDATE account_balances SET status = ...` |
+| **AccountClosedEvent** | `UPDATE account_balances SET status = 'CLOSED'` (reject new transactions) |
+
+This ensures the Transaction Processor has a local view of accounts without sharing a database with the Account Processor.
+
+---
+
+## CQRS Read Model
+
+The **Read Model Sync** consumes events from Kafka and populates the **Read DB** with denormalized data:
+
+| Event | Read Model Sync Action |
+|-------|------------------------|
+| **AccountCreatedEvent** | `INSERT INTO account_summary` with balance=0 |
+| **AccountUpdatedEvent** | `UPDATE account_summary SET status = ...` |
+| **AccountClosedEvent** | `UPDATE account_summary SET status = 'CLOSED'` |
+| **TransactionCompletedEvent** | `UPDATE account_summary SET balance = ...`; `INSERT INTO account_transactions` |
+
+- **Eventually consistent** – Read DB lags behind writes (typically seconds).
+- **Idempotency** – Use `eventId` to deduplicate when replaying events.
+- **Partitioning** – Kafka partition by account ID ensures ordering per account.
+
+---
+
+## Account API (Commands + Reads)
+
+The **Account API** is the single entry point for account operations:
+
+- **Commands** (async): `POST /accounts`, `PUT /accounts/{id}`, `DELETE /accounts/{id}` → produce to `account.commands`
+- **Reads** (sync): `GET /accounts/{id}`, `GET /accounts/{id}/transactions`, `GET /transactions/{id}` → read from **Read DB** (or Redis cache)
+
+- **Read path:** Account API → Redis (cache hit) or Read DB (cache miss)
 - **Does not read from Kafka** – Kafka is for commands and events, not querying
 
 ---
@@ -423,7 +551,7 @@ The Query API **reads from the database (PostgreSQL)**, with optional Redis cach
 | **Vert.x API** | Multiple instances behind load balancer |
 | **Spring Boot** | Multiple instances, stateless |
 | **Kafka** | Cluster (3+ brokers), replication factor ≥ 2 |
-| **PostgreSQL** | Primary + replicas, failover |
+| **PostgreSQL (Account DB, Transaction DB, Read DB)** | Primary + replicas per DB, failover |
 | **Redis** | Sentinel or cluster mode |
 
 ---

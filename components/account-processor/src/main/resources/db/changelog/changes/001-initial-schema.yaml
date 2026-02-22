@@ -29,10 +29,6 @@ databaseChangeLog:
                   name: currency
                   type: varchar(3)
               - column:
-                  name: balance
-                  type: decimal(18,2)
-                  defaultValueNumeric: 0
-              - column:
                   name: status
                   type: varchar(20)
               - column:
@@ -46,69 +42,7 @@ databaseChangeLog:
                   type: timestamp
 
   - changeSet:
-      id: 002-create-transactions-table
-      author: mybank
-      changes:
-        - createTable:
-            tableName: transactions
-            columns:
-              - column:
-                  name: id
-                  type: uuid
-                  constraints:
-                    primaryKey: true
-              - column:
-                  name: from_account_id
-                  type: uuid
-              - column:
-                  name: to_account_id
-                  type: uuid
-              - column:
-                  name: amount
-                  type: decimal(18,2)
-                  constraints:
-                    nullable: false
-              - column:
-                  name: type
-                  type: varchar(20)
-              - column:
-                  name: currency
-                  type: varchar(3)
-              - column:
-                  name: status
-                  type: varchar(20)
-              - column:
-                  name: idempotency_key
-                  type: varchar(255)
-                  constraints:
-                    unique: true
-              - column:
-                  name: created_at
-                  type: timestamp
-              - column:
-                  name: completed_at
-                  type: timestamp
-        - createIndex:
-            indexName: idx_transactions_from_account
-            tableName: transactions
-            columns:
-              - column:
-                  name: from_account_id
-        - createIndex:
-            indexName: idx_transactions_to_account
-            tableName: transactions
-            columns:
-              - column:
-                  name: to_account_id
-        - createIndex:
-            indexName: idx_transactions_created_at
-            tableName: transactions
-            columns:
-              - column:
-                  name: created_at
-
-  - changeSet:
-      id: 003-create-outbox-table
+      id: 002-create-outbox-table
       author: mybank
       changes:
         - createTable:
